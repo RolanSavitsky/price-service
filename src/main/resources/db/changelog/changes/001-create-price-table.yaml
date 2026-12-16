@@ -1,0 +1,38 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-price-table
+      author: rolan
+      changes:
+        - createTable:
+            tableName: prices
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+
+              - column:
+                  name: symbol
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: price
+                  type: numeric(30, 8)
+                  constraints:
+                    nullable: false
+
+              - column:
+                  name: fetched_at
+                  type: timestamptz
+                  constraints:
+                    nullable: false
+
+        - addUniqueConstraint:
+            tableName: prices
+            columnNames: symbol, fetched_at
+            constraintName: uk_prices_symbol_fetched_at
