@@ -25,5 +25,11 @@ public class PriceController {
         return ResponseEntity.ok(priceService.getLatest());
     }
 
+    @GetMapping("/average")
+    public ResponseEntity<AveragePriceResponse> getAveragePrice(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to) {
 
+        return ResponseEntity.ok(priceService.getAveragePrice(from, to));
+    }
 }
