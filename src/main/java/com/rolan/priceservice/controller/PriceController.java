@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Min;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -17,10 +18,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 
+@Validated
 @RestController
 @RequestMapping("/api/v1/prices")
 @RequiredArgsConstructor
 public class PriceController {
+
+    private static final int MAX_PAGE_SIZE = 100;
 
     private final PriceService priceService;
 
@@ -42,7 +46,7 @@ public class PriceController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+            @RequestParam(defaultValue = "20") @Min(1) @Max(MAX_PAGE_SIZE) int size) {
 
         return ResponseEntity.ok(priceService.getPrices(from, to, page, size));
     }
