@@ -1,6 +1,6 @@
 package com.rolan.priceservice.scheduler;
 
-import com.rolan.priceservice.client.AvgPriceResponse;
+import com.rolan.priceservice.client.BinanceAvgPriceResponse;
 import com.rolan.priceservice.client.BinanceClient;
 import com.rolan.priceservice.config.BinanceProperties;
 import com.rolan.priceservice.entity.Price;
@@ -12,6 +12,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClientException;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Slf4j
 @Component
@@ -25,12 +26,12 @@ public class PricePollingJob {
     @Scheduled(fixedDelayString = "${binance.poll-interval}")
     public void poll() {
         try {
-            AvgPriceResponse response = binanceClient.fetchAveragePrice();
+            BinanceAvgPriceResponse response = binanceClient.fetchAveragePrice();
 
             Price price = new Price();
             price.setSymbol(properties.symbol());
             price.setPrice(response.price());
-            price.setFetchedAt(Instant.now());
+            price.setFetchedAt(Instant.now().truncatedTo(ChronoUnit.SECONDS));
             priceRepository.save(price);
 
             log.debug("Saved price {} for {}", price.getPrice(), price.getSymbol());

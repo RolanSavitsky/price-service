@@ -23,5 +23,12 @@ public interface PriceRepository extends JpaRepository<Price, Long> {
                                 @Param("from") Instant from,
                                 @Param("to") Instant to);
 
-    Page<Price> findBySymbolAndFetchedAtBetween(String symbol, Instant from, Instant to, Pageable pageable);
+    Page<Price> findBySymbolAndFetchedAtBetween(
+            String symbol, Instant from, Instant to, Pageable pageable);
+
+    Optional<Price> findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtAsc(
+            String symbol, Instant from, Instant to);
+
+    Optional<Price> findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtDesc(
+            String symbol, Instant from, Instant to);
 }

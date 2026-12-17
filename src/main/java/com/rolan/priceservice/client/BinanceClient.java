@@ -16,14 +16,17 @@ public class BinanceClient {
         factory.setConnectTimeout(properties.connectTimeout());
         factory.setReadTimeout(properties.readTimeout());
 
-        this.restClient = builder.baseUrl(properties.baseUrl()).build();
+        this.restClient = builder
+                .baseUrl(properties.baseUrl())
+                .requestFactory(factory)
+                .build();
         this.symbol = properties.symbol();
     }
 
-    public AvgPriceResponse fetchAveragePrice() {
+    public BinanceAvgPriceResponse fetchAveragePrice() {
         return restClient.get()
                 .uri("/api/v3/avgPrice?symbol={symbol}", symbol)
                 .retrieve()
-                .body(AvgPriceResponse.class);
+                .body(BinanceAvgPriceResponse.class);
     }
 }
