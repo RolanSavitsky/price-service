@@ -6,6 +6,6 @@ public record PageResponse<PriceResponse>(
         List<com.rolan.priceservice.dto.PriceResponse> items,
         int page,
         int size,
-        long totalElement,
+        long totalElements,
         boolean hasNext) {
 }
