@@ -1,6 +1,7 @@
 package com.rolan.priceservice.service;
 
 import com.rolan.priceservice.config.BinanceProperties;
+import com.rolan.priceservice.constant.TestConstants;
 import com.rolan.priceservice.dto.AveragePriceResponse;
 import com.rolan.priceservice.dto.PageResponse;
 import com.rolan.priceservice.dto.PriceResponse;
@@ -21,7 +22,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -37,8 +37,6 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 public class PriceServiceTest {
 
-    private static final String SYMBOL = "BNBUSDT";
-
     @Mock
     private PriceRepository priceRepository;
 
@@ -47,52 +45,57 @@ public class PriceServiceTest {
     private final Instant from = Instant.parse("2026-12-01T00:00:00Z");
     private final Instant to = Instant.parse("2026-12-31T00:00:00Z");
 
+    private static final BigDecimal PRICE = new BigDecimal("700.10");
+    private static final BigDecimal HIGHER_PRICE = new BigDecimal("700.20");
+
     @BeforeEach
     void setUp() {
         BinanceProperties properties = new BinanceProperties(
-                "https://api.binance.com",
-                SYMBOL,
-                Duration.ofSeconds(30),
-                Duration.ofSeconds(2),
-                Duration.ofSeconds(5));
+                TestConstants.BINANCE_BASE_URL,
+                TestConstants.SYMBOL,
+                TestConstants.POLL_INTERVAL,
+                TestConstants.CONNECT_TIMEOUT,
+                TestConstants.READ_TIMEOUT);
 
         priceService = new PriceService(priceRepository, properties);
     }
 
     @Test
     void getLatest_whenPriceExists_returnResponse() {
-        Instant fetchedAt = Instant.parse("2026-12-17T10:00:00Z");
-        Price price = price("700.05", fetchedAt);
+        Instant fetchedAt = from;
+        Price price = price(PRICE, fetchedAt);
 
-        when(priceRepository.findFirstBySymbolOrderByFetchedAtDesc(SYMBOL)).thenReturn(Optional.of(price));
+        when(priceRepository.findFirstBySymbolOrderByFetchedAtDesc(TestConstants.SYMBOL)).thenReturn(Optional.of(price));
 
         PriceResponse result = priceService.getLatest();
 
-        assertEquals(SYMBOL, result.symbol());
-        assertEquals(new BigDecimal("700.05"), result.price());
+        assertEquals(TestConstants.SYMBOL, result.symbol());
+        assertEquals(PRICE, result.price());
         assertEquals(fetchedAt, result.fetchedAt());
     }
 
     @Test
     void getLatest_whenNoPrices_throwsPriceNotFoundException() {
-        when(priceRepository.findFirstBySymbolOrderByFetchedAtDesc(SYMBOL)).thenReturn(Optional.empty());
+        when(priceRepository.findFirstBySymbolOrderByFetchedAtDesc(TestConstants.SYMBOL)).thenReturn(Optional.empty());
 
         assertThrows(PriceNotFoundException.class, () -> priceService.getLatest());
     }
 
     @Test
     void getAveragePrice_whenDataExists_returnsAverageRoundedToEightDigits() {
-        when(priceRepository.findAveragePrice(SYMBOL, from, to)).thenReturn(new BigDecimal("700.12345678"));
+        BigDecimal price = new BigDecimal("700.12345678");
+
+        when(priceRepository.findAveragePrice(TestConstants.SYMBOL, from, to)).thenReturn(price);
 
         AveragePriceResponse result = priceService.getAveragePrice(from, to);
 
-        assertEquals(new BigDecimal("700.12345678"), result.averagePrice());
-        verify(priceRepository, times(1)).findAveragePrice(SYMBOL, from, to);
+        assertEquals(price, result.averagePrice());
+        verify(priceRepository, times(1)).findAveragePrice(TestConstants.SYMBOL, from, to);
     }
 
     @Test
     void getAveragePrice_whenNoDataInPeriod_throwsPriceNotFoundException() {
-        when(priceRepository.findAveragePrice(SYMBOL, from, to)).thenReturn(null);
+        when(priceRepository.findAveragePrice(TestConstants.SYMBOL, from, to)).thenReturn(null);
 
         assertThrows(PriceNotFoundException.class, () -> priceService.getAveragePrice(from, to));
     }
@@ -106,19 +109,19 @@ public class PriceServiceTest {
 
     @Test
     void getPrices_whenDataExists_returnsPageWithMappedItems() {
-        Price first = price("700.10", Instant.parse("2026-12-10T10:00:00Z"));
-        Price second = price("700.20", Instant.parse("2026-12-10T10:00:30Z"));
+        Price first = price(PRICE, from);
+        Price second = price(HIGHER_PRICE, to);
 
         Pageable pageable = PageRequest.of(0, 2, Sort.by("fetchedAt"));
 
-        when(priceRepository.findBySymbolAndFetchedAtBetween(SYMBOL, from, to, pageable))
+        when(priceRepository.findBySymbolAndFetchedAtBetween(TestConstants.SYMBOL, from, to, pageable))
                 .thenReturn(new PageImpl<>(List.of(first, second), pageable, 5));
 
         PageResponse<PriceResponse> result = priceService.getPrices(from, to, 0, 2);
 
         assertEquals(2, result.items().size());
-        assertEquals(new BigDecimal("700.10"), result.items().get(0).price());
-        assertEquals(new BigDecimal("700.20"), result.items().get(1).price());
+        assertEquals(PRICE, result.items().get(0).price());
+        assertEquals(HIGHER_PRICE, result.items().get(1).price());
         assertEquals(0, result.page());
         assertEquals(2, result.size());
         assertEquals(5, result.totalElements());
@@ -134,40 +137,40 @@ public class PriceServiceTest {
 
     @Test
     void getTrend_whenLastPriceHigher_returnsUpward() {
-        mockFirstAndLast("600.00", "610.00");
+        mockFirstAndLast(PRICE, HIGHER_PRICE);
 
         TrendResponse result = priceService.getTrend(from, to);
 
         assertEquals(Trend.UPWARD, result.trend());
-        assertEquals(SYMBOL, result.symbol());
+        assertEquals(TestConstants.SYMBOL, result.symbol());
         assertEquals(from, result.startDate());
         assertEquals(to, result.endDate());
     }
 
     @Test
     void getTrend_whenLastPriceLower_returnsDownward() {
-        mockFirstAndLast("610.00", "600.00");
+        mockFirstAndLast(HIGHER_PRICE, PRICE);
 
         assertEquals(Trend.DOWNWARD, priceService.getTrend(from, to).trend());
     }
 
     @Test
     void getTrend_whenPricesEqual_returnsFlat() {
-        mockFirstAndLast("600.00", "600.00");
+        mockFirstAndLast(PRICE, PRICE);
 
         assertEquals(Trend.FLAT, priceService.getTrend(from, to).trend());
     }
 
     @Test
     void getTrend_whenPricesEqualButScaleDiffers_returnsFlat() {
-        mockFirstAndLast("600.0", "600.00000000");
+        mockFirstAndLast(PRICE, new BigDecimal("700.10000000"));
 
         assertEquals(Trend.FLAT, priceService.getTrend(from, to).trend());
     }
 
     @Test
     void getTrend_whenNoPricesInPeriod_throwsPriceNotFoundException() {
-        when(priceRepository.findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtAsc(SYMBOL, from, to))
+        when(priceRepository.findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtAsc(TestConstants.SYMBOL, from, to))
                 .thenReturn(Optional.empty());
 
         assertThrows(PriceNotFoundException.class, () -> priceService.getTrend(from, to));
@@ -180,17 +183,17 @@ public class PriceServiceTest {
         verifyNoInteractions(priceRepository);
     }
 
-    private void mockFirstAndLast(String firstPrice, String lastPrice) {
-        when(priceRepository.findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtAsc(SYMBOL, from, to))
+    private void mockFirstAndLast(BigDecimal firstPrice, BigDecimal lastPrice) {
+        when(priceRepository.findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtAsc(TestConstants.SYMBOL, from, to))
                 .thenReturn(Optional.of(price(firstPrice, from)));
-        when(priceRepository.findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtDesc(SYMBOL, from, to))
+        when(priceRepository.findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtDesc(TestConstants.SYMBOL, from, to))
                 .thenReturn(Optional.of(price(lastPrice, to)));
     }
 
-    private Price price(String value, Instant fetchedAt) {
+    private Price price(BigDecimal value, Instant fetchedAt) {
         Price price = new Price();
-        price.setSymbol(SYMBOL);
-        price.setPrice(new BigDecimal(value));
+        price.setSymbol(TestConstants.SYMBOL);
+        price.setPrice(value);
         price.setFetchedAt(fetchedAt);
         return price;
     }

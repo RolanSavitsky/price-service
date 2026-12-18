@@ -1,6 +1,6 @@
 package com.rolan.priceservice.controller;
 
-import com.rolan.priceservice.constant.PriceConstants;
+import com.rolan.priceservice.constant.Constants;
 import com.rolan.priceservice.dto.AveragePriceResponse;
 import com.rolan.priceservice.dto.PageResponse;
 import com.rolan.priceservice.dto.PriceResponse;
@@ -45,7 +45,7 @@ public class PriceController {
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(PriceConstants.MAX_PAGE_SIZE) int size) {
+            @RequestParam(defaultValue = "20") @Min(1) @Max(Constants.MAX_PAGE_SIZE) int size) {
 
         return ResponseEntity.ok(priceService.getPrices(from, to, page, size));
     }

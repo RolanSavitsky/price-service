@@ -3,6 +3,7 @@ package com.rolan.priceservice.scheduler;
 import com.rolan.priceservice.client.BinanceAvgPriceResponse;
 import com.rolan.priceservice.client.BinanceClient;
 import com.rolan.priceservice.config.BinanceProperties;
+import com.rolan.priceservice.constant.TestConstants;
 import com.rolan.priceservice.entity.Price;
 import com.rolan.priceservice.repository.PriceRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +16,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.client.RestClientException;
 
 import java.math.BigDecimal;
-import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,26 +41,28 @@ public class PricePollingJobTest {
     @BeforeEach
     void setUp() {
         BinanceProperties properties = new BinanceProperties(
-                "https://api.binance.com",
-                "BNBUSDT",
-                Duration.ofSeconds(30),
-                Duration.ofSeconds(2),
-                Duration.ofSeconds(5));
+                TestConstants.BINANCE_BASE_URL,
+                TestConstants.SYMBOL,
+                TestConstants.POLL_INTERVAL,
+                TestConstants.CONNECT_TIMEOUT,
+                TestConstants.READ_TIMEOUT);
 
         pricePollingJob = new PricePollingJob(binanceClient, priceRepository, properties);
     }
 
     @Test
     void poll_whenBinanceResponds_savesPriceWithSymbolAndTruncatedTime() {
+        BigDecimal price = new BigDecimal("700.05");
+
         when(binanceClient.fetchAveragePrice())
-                .thenReturn(new BinanceAvgPriceResponse(new BigDecimal("700.05")));
+                .thenReturn(new BinanceAvgPriceResponse(price));
 
         pricePollingJob.poll();
 
         verify(priceRepository, times(1)).save(priceCaptor.capture());
         Price saved = priceCaptor.getValue();
-        assertEquals("BNBUSDT", saved.getSymbol());
-        assertEquals(new BigDecimal("700.05"), saved.getPrice());
+        assertEquals(TestConstants.SYMBOL, saved.getSymbol());
+        assertEquals(price, saved.getPrice());
         assertEquals(0, saved.getFetchedAt().getNano());
     }
 

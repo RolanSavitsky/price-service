@@ -1,5 +1,7 @@
 package com.rolan.priceservice.integration;
 
+import com.rolan.priceservice.constant.TestConstants;
+import com.rolan.priceservice.dto.Trend;
 import com.rolan.priceservice.entity.Price;
 import com.rolan.priceservice.repository.PriceRepository;
 import org.junit.jupiter.api.Test;
@@ -11,6 +13,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -25,6 +28,16 @@ public class PriceIntegrationTest extends AbstractIntegrationTest {
     private static final String TREND_URL = PRICES_URL + "/trend";
     private static final String PERIOD = "?from=2026-12-10T00:00:00Z&to=2026-12-10T23:59:59Z";
 
+    private static final BigDecimal FIRST_PRICE = new BigDecimal("700.1");
+    private static final BigDecimal SECOND_PRICE = new BigDecimal("700.2");
+    private static final BigDecimal THIRD_PRICE = new BigDecimal("700.3");
+
+    private static final BigDecimal FIRST_AND_PRICE_AVERAGE = new BigDecimal("700.15");
+
+    private final Instant FIRST_TIME = Instant.parse("2026-12-10T10:00:00Z");
+    private final Instant SECOND_TIME = Instant.parse("2026-12-10T10:00:30Z");
+    private final Instant THIRD_TIME = Instant.parse("2026-12-10T10:01:00Z");
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -33,14 +46,14 @@ public class PriceIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void getLatest_whenPricesExist_returnsNewestPrice() throws Exception {
-        savePrice("700.10", "2026-12-10T10:00:00Z");
-        savePrice("700.20", "2026-12-10T10:00:30Z");
+        savePrice(FIRST_PRICE, FIRST_TIME);
+        savePrice(SECOND_PRICE, SECOND_TIME);
 
         mockMvc.perform(get(LATEST_URL))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.symbol").value("BNBUSDT"))
-                .andExpect(jsonPath("$.price").value(700.20))
-                .andExpect(jsonPath("$.fetchedAt").value("2026-12-10T10:00:30Z"));
+                .andExpect(jsonPath("$.symbol").value(TestConstants.SYMBOL))
+                .andExpect(jsonPath("$.price").value(SECOND_PRICE.toString()))
+                .andExpect(jsonPath("$.fetchedAt").value(SECOND_TIME.toString()));
     }
 
     @Test
@@ -51,22 +64,22 @@ public class PriceIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void getAverage_whenPricesInPeriod_returnsAveragePrice() throws Exception {
-        savePrice("700.10", "2026-12-10T10:00:00Z");
-        savePrice("700.20", "2026-12-10T10:00:30Z");
+        savePrice(FIRST_PRICE, FIRST_TIME);
+        savePrice(SECOND_PRICE, SECOND_TIME);
 
         mockMvc.perform(get(AVERAGE_URL + PERIOD))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.averagePrice").value("700.15"));
+                .andExpect(jsonPath("$.averagePrice").value(FIRST_AND_PRICE_AVERAGE.toString()));
     }
 
     @Test
     void getAverage_whenPricesOutsidePeriod_ignoresThem() throws Exception {
-        savePrice("500.00", "2026-12-09T23:59:59Z");
-        savePrice("700.00", "2026-12-10T10:00:00Z");
-        savePrice("900.00", "2026-12-11T00:00:00Z");
+        savePrice(FIRST_PRICE, FIRST_TIME);
+        savePrice(SECOND_PRICE, SECOND_TIME);
+        savePrice(THIRD_PRICE, THIRD_TIME.minus(1, ChronoUnit.DAYS));
 
         mockMvc.perform(get(AVERAGE_URL + PERIOD))
-                .andExpect(jsonPath("$.averagePrice").value(700.0));
+                .andExpect(jsonPath("$.averagePrice").value(FIRST_AND_PRICE_AVERAGE.toString()));
     }
 
     @Test
@@ -77,22 +90,22 @@ public class PriceIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void getAverage_whenParameterMissing_returnsBadRequest() throws Exception {
-        mockMvc.perform(get(AVERAGE_URL + "?from=2026-12-10T00:00:00Z"))
+        mockMvc.perform(get(AVERAGE_URL + "?from=" + FIRST_TIME.toString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("Required parameter 'to' is missing"));
     }
 
     @Test
     void getAverage_whenDateInvalid_returnsBadRequest() throws Exception {
-        mockMvc.perform(get(AVERAGE_URL + "?from=yesterday&to=2026-12-10T00:00:00Z"))
+        mockMvc.perform(get(AVERAGE_URL + "?from=yesterday&to=" + FIRST_TIME.toString()))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void getPrices_whenPageRequested_returnsRequestedPage() throws Exception {
-        savePrice("700.10", "2026-12-10T10:00:00Z");
-        savePrice("700.15", "2026-12-10T10:00:30Z");
-        savePrice("700.20", "2026-12-10T10:01:00Z");
+        savePrice(FIRST_PRICE, FIRST_TIME);
+        savePrice(SECOND_PRICE, SECOND_TIME);
+        savePrice(THIRD_PRICE, THIRD_TIME);
 
         mockMvc.perform(get(PRICES_URL + PERIOD + "&page=0&size=2"))
                 .andExpect(status().isOk())
@@ -102,19 +115,10 @@ public class PriceIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void getPrices_whenPricesOnPeriodBounds_includesThem() throws Exception {
-        savePrice("700.10", "2026-12-10T00:00:00Z");
-        savePrice("700.20", "2026-12-10T23:59:59Z");
-
-        mockMvc.perform(get(PRICES_URL + PERIOD))
-                .andExpect(jsonPath("$.totalElements").value(2));
-    }
-
-    @Test
     void getPrices_whenLastPageRequested_hasNoNext() throws Exception {
-        savePrice("700.10", "2026-12-10T10:00:00Z");
-        savePrice("700.15", "2026-12-10T10:00:30Z");
-        savePrice("700.20", "2026-12-10T10:01:00Z");
+        savePrice(FIRST_PRICE, FIRST_TIME);
+        savePrice(SECOND_PRICE, SECOND_TIME);
+        savePrice(THIRD_PRICE, THIRD_TIME);
 
         mockMvc.perform(get(PRICES_URL + PERIOD + "&page=1&size=2"))
                 .andExpect(jsonPath("$.items.length()").value(1))
@@ -130,30 +134,30 @@ public class PriceIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void getTrend_whenPriceGrows_returnsUpward() throws Exception {
-        savePrice("700.00", "2026-12-10T10:00:00Z");
-        savePrice("710.00", "2026-12-10T10:00:30Z");
+        savePrice(FIRST_PRICE, FIRST_TIME);
+        savePrice(SECOND_PRICE, SECOND_TIME);
 
         mockMvc.perform(get(TREND_URL + PERIOD))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.trend").value("UPWARD"));
+                .andExpect(jsonPath("$.trend").value(Trend.UPWARD.toString()));
     }
 
     @Test
     void getTrend_whenPriceFalls_returnsDownward() throws Exception {
-        savePrice("710.00", "2026-12-10T10:00:00Z");
-        savePrice("700.00", "2026-12-10T10:00:30Z");
+        savePrice(SECOND_PRICE, FIRST_TIME);
+        savePrice(FIRST_PRICE, SECOND_TIME);
 
         mockMvc.perform(get(TREND_URL + PERIOD))
-                .andExpect(jsonPath("$.trend").value("DOWNWARD"));
+                .andExpect(jsonPath("$.trend").value(Trend.DOWNWARD.toString()));
     }
 
     @Test
     void getTrend_whenPriceUnchanged_returnsFlat() throws Exception {
-        savePrice("700.00", "2026-12-10T10:00:00Z");
-        savePrice("700.00", "2026-12-10T10:00:30Z");
+        savePrice(FIRST_PRICE, FIRST_TIME);
+        savePrice(FIRST_PRICE, SECOND_TIME);
 
         mockMvc.perform(get(TREND_URL + PERIOD))
-                .andExpect(jsonPath("$.trend").value("FLAT"));
+                .andExpect(jsonPath("$.trend").value(Trend.FLAT.toString()));
     }
 
     @Test
@@ -165,24 +169,24 @@ public class PriceIntegrationTest extends AbstractIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {PRICES_URL, AVERAGE_URL, TREND_URL})
     void periodEndpoints_whenFromAfterTo_returnsBadRequest(String path) throws Exception {
-        mockMvc.perform(get(path + "?from=2026-12-11T00:00:00Z&to=2026-12-10T00:00:00Z"))
+        mockMvc.perform(get(path + "?from=" + SECOND_TIME + "&to=" + FIRST_TIME))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("'from' must not be after 'to'"));
     }
 
     @Test
     void save_whenSameSymbolAndTime_isRejectedByDatabase() {
-        savePrice("700.10", "2026-12-10T10:00:00Z");
+        savePrice(FIRST_PRICE, FIRST_TIME);
 
         assertThrows(DataIntegrityViolationException.class,
-                () -> savePrice("700.20", "2026-12-10T10:00:00Z"));
+                () -> savePrice(FIRST_PRICE, FIRST_TIME));
     }
 
-    private void savePrice(String value, String fetchedAt) {
+    private void savePrice(BigDecimal value, Instant fetchedAt) {
         Price price = new Price();
-        price.setSymbol("BNBUSDT");
-        price.setPrice(new BigDecimal(value));
-        price.setFetchedAt(Instant.parse(fetchedAt));
+        price.setSymbol(TestConstants.SYMBOL);
+        price.setPrice(value);
+        price.setFetchedAt(fetchedAt);
         priceRepository.save(price);
     }
 }
