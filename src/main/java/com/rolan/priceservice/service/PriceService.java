@@ -1,6 +1,7 @@
 package com.rolan.priceservice.service;
 
 import com.rolan.priceservice.config.BinanceProperties;
+import com.rolan.priceservice.constant.PriceConstants;
 import com.rolan.priceservice.dto.AveragePriceResponse;
 import com.rolan.priceservice.dto.PageResponse;
 import com.rolan.priceservice.dto.PriceResponse;
@@ -26,14 +27,12 @@ import java.util.List;
 @RequiredArgsConstructor
 public class PriceService {
 
-    private static final int PRICE_SCALE = 8;
-
     private final PriceRepository priceRepository;
     private final BinanceProperties properties;
 
     public PriceResponse getLatest() {
         Price price = priceRepository.findFirstBySymbolOrderByFetchedAtDesc(properties.symbol())
-                .orElseThrow(() -> new PriceNotFoundException("No prices saved yet"));
+                .orElseThrow(() -> new PriceNotFoundException(PriceConstants.NO_PRICES_FOUND));
 
         return toResponse(price);
     }
@@ -43,10 +42,10 @@ public class PriceService {
 
         BigDecimal averagePrice = priceRepository.findAveragePrice(properties.symbol(), from, to);
         if (averagePrice == null) {
-            throw new PriceNotFoundException("No prices found in requested period");
+            throw new PriceNotFoundException(PriceConstants.NO_PRICES_FOUND);
         }
 
-        return new AveragePriceResponse(averagePrice.setScale(PRICE_SCALE, RoundingMode.HALF_UP));
+        return new AveragePriceResponse(averagePrice.setScale(PriceConstants.PRICE_SCALE, RoundingMode.HALF_UP));
     }
 
     public PageResponse<PriceResponse> getPrices(Instant from, Instant to, int page, int size) {
@@ -69,10 +68,10 @@ public class PriceService {
         String symbol = properties.symbol();
 
         Price first = priceRepository.findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtAsc(symbol, from, to)
-                .orElseThrow(() -> new PriceNotFoundException("No prices found in requested period"));
+                .orElseThrow(() -> new PriceNotFoundException(PriceConstants.NO_PRICES_FOUND));
 
         Price last = priceRepository.findFirstBySymbolAndFetchedAtBetweenOrderByFetchedAtDesc(symbol, from, to)
-                .orElseThrow(() -> new PriceNotFoundException("No prices found in requested period"));
+                .orElseThrow(() -> new PriceNotFoundException(PriceConstants.NO_PRICES_FOUND));
 
         int comparison = last.getPrice().compareTo(first.getPrice());
 

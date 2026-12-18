@@ -13,6 +13,12 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 public class PricePollingJobIntegrationTest extends AbstractIntegrationTest {
 
+    private static final String AVG_PRICE_PATH = "/api/v3/avgPrice";
+    private static final String AVG_PRICE_BODY = """
+            {"mins": 5, "price": "700.10"}
+            """;
+    private static final int SLOW_RESPONSE_DELAY_MS = 2000;
+
     @Autowired
     private PricePollingJob pricePollingJob;
 
@@ -21,10 +27,8 @@ public class PricePollingJobIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void poll_whenBinanceResponds_savesPrice() {
-        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v3/avgPrice"))
-                .willReturn(okJson("""
-                        {"mins": 5, "price": "700.10"}
-                        """)));
+        WIREMOCK.stubFor(get(urlPathEqualTo(AVG_PRICE_PATH))
+                .willReturn(okJson(AVG_PRICE_BODY)));
 
         pricePollingJob.poll();
 
@@ -33,7 +37,7 @@ public class PricePollingJobIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void poll_whenBinanceFails_savesNothing() {
-        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v3/avgPrice"))
+        WIREMOCK.stubFor(get(urlPathEqualTo(AVG_PRICE_PATH))
                 .willReturn(serverError()));
 
         pricePollingJob.poll();
@@ -43,10 +47,8 @@ public class PricePollingJobIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void poll_whenBinanceTooSlow_savesNothing() {
-        WIREMOCK.stubFor(get(urlPathEqualTo("/api/v3/avgPrice"))
-                .willReturn(okJson("""
-                        {"price": "700.10"}
-                        """).withFixedDelay(2000)));
+        WIREMOCK.stubFor(get(urlPathEqualTo(AVG_PRICE_PATH))
+                .willReturn(okJson(AVG_PRICE_BODY).withFixedDelay(SLOW_RESPONSE_DELAY_MS)));
 
         pricePollingJob.poll();
 
